@@ -1,0 +1,252 @@
+---
+/**
+ * Componente de Results
+ * 
+ * Este componente muestra todos los resultados del cálculo en tiempo real,
+ * incluyendo el precio recomendado, comisiones, IVA, ganancias y márgenes.
+ * 
+ * Recibe los resultados calculados y los formatea para mostrarlos de manera
+ * clara y profesional.
+ */
+
+import { formatearMoneda, formatearPorcentaje, type ResultadoCalculo } from '../lib/pricing';
+
+interface Props {
+  resultado: ResultadoCalculo | null;
+}
+
+const { resultado } = Astro.props;
+---
+
+<div class="results-panel">
+  <h2 class="panel-title">Resultados del Cálculo</h2>
+  
+  {resultado ? (
+    <>
+      <div class="result-main">
+        <div class="result-label">Precio Recomendado de Publicación</div>
+        <div class="result-value">{formatearMoneda(resultado.precioPublicado)}</div>
+      </div>
+
+      <div class="results-grid">
+        <div class="result-card">
+          <div class="result-card-label">Comisión MercadoLibre</div>
+          <div class="result-card-value">{formatearMoneda(resultado.comisionML)}</div>
+          <div class="result-card-subtitle">
+            {formatearPorcentaje((resultado.comisionML / resultado.precioPublicado) * 100)} del precio
+          </div>
+        </div>
+
+        <div class="result-card">
+          <div class="result-card-label">IVA</div>
+          <div class="result-card-value">{formatearMoneda(resultado.iva)}</div>
+          <div class="result-card-subtitle">
+            {formatearPorcentaje((resultado.iva / resultado.precioPublicado) * 100)} del precio
+          </div>
+        </div>
+
+        <div class="result-card">
+          <div class="result-card-label">Total Descontado por ML</div>
+          <div class="result-card-value result-negative">{formatearMoneda(resultado.totalDescontadoML)}</div>
+          <div class="result-card-subtitle">
+            {formatearPorcentaje((resultado.totalDescontadoML / resultado.precioPublicado) * 100)} del precio
+          </div>
+        </div>
+
+        <div class="result-card">
+          <div class="result-card-label">Total Costos Operativos</div>
+          <div class="result-card-value result-negative">{formatearMoneda(resultado.totalCostosOperativos)}</div>
+          <div class="result-card-subtitle">Envío + Costos fijos</div>
+        </div>
+
+        <div class="result-card result-card-highlight">
+          <div class="result-card-label">Dinero que Recibirás</div>
+          <div class="result-card-value result-positive">{formatearMoneda(resultado.dineroRecibido)}</div>
+          <div class="result-card-subtitle">En MercadoPago</div>
+        </div>
+
+        <div class="result-card result-card-highlight">
+          <div class="result-card-label">Ganancia Final Real</div>
+          <div class="result-card-value result-positive">{formatearMoneda(resultado.gananciaFinal)}</div>
+          <div class="result-card-subtitle">
+            Margen: {formatearPorcentaje(resultado.margenReal)}
+          </div>
+        </div>
+      </div>
+
+      <div class="result-summary">
+        <div class="summary-icon">💡</div>
+        <div class="summary-text">
+          Si publicas en <strong>{formatearMoneda(resultado.precioPublicado)}</strong>,
+          recibirás <strong>{formatearMoneda(resultado.dineroRecibido)}</strong>
+          y tu ganancia será <strong>{formatearMoneda(resultado.gananciaFinal)}</strong>
+        </div>
+      </div>
+    </>
+  ) : (
+    <div class="result-empty">
+      <div class="empty-icon">📊</div>
+      <div class="empty-text">Ingresa el costo del producto para ver los resultados</div>
+    </div>
+  )}
+</div>
+
+<style>
+  .results-panel {
+    background: white;
+    border-radius: 12px;
+    padding: 2rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    min-height: 400px;
+  }
+
+  .panel-title {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: #1a1a1a;
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 2px solid #f0f0f0;
+  }
+
+  .result-main {
+    background: linear-gradient(135deg, #3483fa 0%, #2968c8 100%);
+    border-radius: 12px;
+    padding: 2rem;
+    margin-bottom: 2rem;
+    text-align: center;
+    color: white;
+  }
+
+  .result-label {
+    font-size: 1rem;
+    font-weight: 500;
+    opacity: 0.9;
+    margin-bottom: 0.75rem;
+  }
+
+  .result-value {
+    font-size: 2.5rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .results-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+  }
+
+  .result-card {
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 1.5rem;
+    border: 2px solid #e9ecef;
+    transition: all 0.2s ease;
+  }
+
+  .result-card:hover {
+    border-color: #3483fa;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(52, 131, 250, 0.15);
+  }
+
+  .result-card-highlight {
+    background: linear-gradient(135deg, #f0f7ff 0%, #e6f2ff 100%);
+    border-color: #3483fa;
+  }
+
+  .result-card-label {
+    font-size: 0.875rem;
+    color: #666;
+    font-weight: 500;
+    margin-bottom: 0.75rem;
+  }
+
+  .result-card-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #1a1a1a;
+    margin-bottom: 0.5rem;
+  }
+
+  .result-positive {
+    color: #27ae60;
+  }
+
+  .result-negative {
+    color: #e74c3c;
+  }
+
+  .result-card-subtitle {
+    font-size: 0.75rem;
+    color: #999;
+  }
+
+  .result-summary {
+    background: #fff9e6;
+    border-left: 4px solid #f39c12;
+    border-radius: 8px;
+    padding: 1.5rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+
+  .summary-icon {
+    font-size: 1.5rem;
+    flex-shrink: 0;
+  }
+
+  .summary-text {
+    font-size: 1rem;
+    color: #333;
+    line-height: 1.6;
+  }
+
+  .summary-text strong {
+    color: #1a1a1a;
+    font-weight: 600;
+  }
+
+  .result-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4rem 2rem;
+    text-align: center;
+    color: #999;
+  }
+
+  .empty-icon {
+    font-size: 4rem;
+    margin-bottom: 1rem;
+    opacity: 0.5;
+  }
+
+  .empty-text {
+    font-size: 1.125rem;
+    color: #666;
+  }
+
+  @media (max-width: 768px) {
+    .results-panel {
+      padding: 1.5rem;
+    }
+
+    .panel-title {
+      font-size: 1.25rem;
+    }
+
+    .result-value {
+      font-size: 2rem;
+    }
+
+    .results-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+

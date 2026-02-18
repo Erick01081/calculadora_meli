@@ -1,0 +1,222 @@
+---
+/**
+ * Componente de Simulación Rápida
+ * 
+ * Este componente muestra simulaciones automáticas con diferentes
+ * porcentajes de ganancia (10%, 20%, 30%, 40%) para que el usuario
+ * pueda comparar rápidamente diferentes escenarios.
+ * 
+ * Utiliza los mismos parámetros del cálculo principal pero varía
+ * el porcentaje de ganancia.
+ */
+
+import { calcularPrecioCompleto, formatearMoneda, formatearPorcentaje, type ParametrosCalculo } from '../lib/pricing';
+
+interface Props {
+  parametros: ParametrosCalculo;
+}
+
+const { parametros } = Astro.props;
+
+// Porcentajes de ganancia para simular
+const porcentajesSimulacion = [10, 20, 30, 40];
+
+// Calcular simulaciones para cada porcentaje
+const simulaciones = porcentajesSimulacion.map((porcentaje) => {
+  const parametrosSimulacion: ParametrosCalculo = {
+    ...parametros,
+    porcentajeGanancia: porcentaje,
+  };
+  
+  try {
+    const resultado = calcularPrecioCompleto(parametrosSimulacion);
+    return {
+      porcentaje,
+      resultado,
+      error: null,
+    };
+  } catch (error) {
+    return {
+      porcentaje,
+      resultado: null,
+      error: error instanceof Error ? error.message : 'Error desconocido',
+    };
+  }
+});
+---
+
+<div class="simulacion-panel">
+  <h2 class="panel-title">Simulación Rápida</h2>
+  <p class="panel-subtitle">
+    Compara precios de publicación con diferentes porcentajes de ganancia
+  </p>
+
+  {parametros.costoProducto > 0 ? (
+    <div class="simulacion-grid">
+      {simulaciones.map((sim) => (
+        <div class="simulacion-card">
+          <div class="simulacion-header">
+            <div class="simulacion-porcentaje">{sim.porcentaje}% Ganancia</div>
+          </div>
+          {sim.resultado ? (
+            <>
+              <div class="simulacion-precio">
+                {formatearMoneda(sim.resultado.precioPublicado)}
+              </div>
+              <div class="simulacion-details">
+                <div class="simulacion-detail">
+                  <span class="detail-label">Recibirás:</span>
+                  <span class="detail-value">{formatearMoneda(sim.resultado.dineroRecibido)}</span>
+                </div>
+                <div class="simulacion-detail">
+                  <span class="detail-label">Ganancia:</span>
+                  <span class="detail-value detail-positive">{formatearMoneda(sim.resultado.gananciaFinal)}</span>
+                </div>
+                <div class="simulacion-detail">
+                  <span class="detail-label">Margen:</span>
+                  <span class="detail-value">{formatearPorcentaje(sim.resultado.margenReal)}</span>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div class="simulacion-error">
+              {sim.error || 'Error en el cálculo'}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  ) : (
+    <div class="simulacion-empty">
+      <div class="empty-icon">⚡</div>
+      <div class="empty-text">Ingresa el costo del producto para ver las simulaciones</div>
+    </div>
+  )}
+</div>
+
+<style>
+  .simulacion-panel {
+    background: white;
+    border-radius: 12px;
+    padding: 2rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    margin-top: 2rem;
+  }
+
+  .panel-title {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: #1a1a1a;
+    margin-bottom: 0.5rem;
+  }
+
+  .panel-subtitle {
+    font-size: 0.95rem;
+    color: #666;
+    margin-bottom: 2rem;
+  }
+
+  .simulacion-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1.5rem;
+  }
+
+  .simulacion-card {
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 1.5rem;
+    border: 2px solid #e9ecef;
+    transition: all 0.2s ease;
+  }
+
+  .simulacion-card:hover {
+    border-color: #3483fa;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(52, 131, 250, 0.15);
+  }
+
+  .simulacion-header {
+    margin-bottom: 1rem;
+  }
+
+  .simulacion-porcentaje {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #3483fa;
+  }
+
+  .simulacion-precio {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: #1a1a1a;
+    margin-bottom: 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 2px solid #e9ecef;
+  }
+
+  .simulacion-details {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .simulacion-detail {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.875rem;
+  }
+
+  .detail-label {
+    color: #666;
+  }
+
+  .detail-value {
+    font-weight: 600;
+    color: #1a1a1a;
+  }
+
+  .detail-positive {
+    color: #27ae60;
+  }
+
+  .simulacion-error {
+    color: #e74c3c;
+    font-size: 0.875rem;
+    padding: 1rem;
+    text-align: center;
+  }
+
+  .simulacion-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem 2rem;
+    text-align: center;
+    color: #999;
+  }
+
+  .empty-icon {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+    opacity: 0.5;
+  }
+
+  .empty-text {
+    font-size: 1rem;
+    color: #666;
+  }
+
+  @media (max-width: 768px) {
+    .simulacion-panel {
+      padding: 1.5rem;
+    }
+
+    .simulacion-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+

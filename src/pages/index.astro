@@ -1,0 +1,661 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout>
+  <div class="app">
+    <header class="header">
+      <div class="header-inner">
+        <div class="logo">ML Pricing</div>
+        <p class="tagline">Calcula tu precio ideal en MercadoLibre Colombia</p>
+      </div>
+    </header>
+
+    <main class="main">
+      <div class="grid">
+
+        <!-- INPUTS -->
+        <section class="panel panel-inputs">
+          <h2 class="panel-heading">Datos del producto</h2>
+
+          <div class="field">
+            <label class="field-label" for="costo-producto">Costo del producto</label>
+            <div class="money-input">
+              <span class="money-prefix">$</span>
+              <input type="number" id="costo-producto" value="0" min="0" step="100" placeholder="Ej: 50000" />
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-row">
+              <label class="field-label" for="porcentaje-ganancia">Ganancia deseada</label>
+              <output class="field-output" id="out-ganancia">20%</output>
+            </div>
+            <input type="range" id="porcentaje-ganancia" min="0" max="100" step="0.5" value="20" class="range" />
+            <div class="range-footer">
+              <span>0%</span>
+              <div class="inline-input">
+                <input type="number" id="porcentaje-ganancia-input" value="20" min="0" max="100" step="0.5" />
+                <span>%</span>
+              </div>
+              <span>100%</span>
+            </div>
+          </div>
+
+          <hr class="divider" />
+          <h2 class="panel-heading">Tarifas y costos</h2>
+
+          <div class="field">
+            <div class="field-row">
+              <label class="field-label" for="porcentaje-comision">Comisi&oacute;n MercadoLibre</label>
+              <output class="field-output" id="out-comision">18.5%</output>
+            </div>
+            <input type="range" id="porcentaje-comision" min="0" max="40" step="0.1" value="18.5" class="range" />
+            <div class="range-footer">
+              <span>0%</span>
+              <div class="inline-input">
+                <input type="number" id="porcentaje-comision-input" value="18.5" min="0" max="40" step="0.1" />
+                <span>%</span>
+              </div>
+              <span>40%</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-row">
+              <label class="field-label" for="porcentaje-iva">IVA</label>
+              <output class="field-output" id="out-iva">19%</output>
+            </div>
+            <input type="range" id="porcentaje-iva" min="0" max="30" step="0.1" value="19" class="range" />
+            <div class="range-footer">
+              <span>0%</span>
+              <div class="inline-input">
+                <input type="number" id="porcentaje-iva-input" value="19" min="0" max="30" step="0.1" />
+                <span>%</span>
+              </div>
+              <span>30%</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="envio">Env&iacute;o fijo</label>
+            <div class="money-input">
+              <span class="money-prefix">$</span>
+              <input type="number" id="envio" value="9500" min="0" step="100" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="costos-fijos">Costos fijos adicionales</label>
+            <div class="money-input">
+              <span class="money-prefix">$</span>
+              <input type="number" id="costos-fijos" value="2000" min="0" step="100" />
+            </div>
+          </div>
+        </section>
+
+        <!-- RESULTADOS -->
+        <div class="results-wrap" id="results-panel">
+          <div class="panel panel-results">
+            <div class="empty-state">
+              <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+              <p class="empty-title">Ingresa el costo de tu producto</p>
+              <p class="empty-sub">Los resultados aparecen en tiempo real</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</Layout>
+
+<script>
+  import { calcularPrecioCompleto, formatearMoneda, formatearPorcentaje } from '../lib/pricing';
+  import type { ParametrosCalculo } from '../lib/pricing';
+
+  const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
+  const val = (id: string) => parseFloat($(id)?.value || '0') || 0;
+
+  function getEstado(): ParametrosCalculo {
+    return {
+      costoProducto: val('costo-producto'),
+      porcentajeGanancia: val('porcentaje-ganancia'),
+      porcentajeComision: val('porcentaje-comision'),
+      porcentajeIVA: val('porcentaje-iva'),
+      envio: val('envio'),
+      costosFijos: val('costos-fijos'),
+    };
+  }
+
+  function syncSlider(sliderId: string, inputId: string, outputId: string) {
+    const slider = $(sliderId);
+    const input = $(inputId);
+    const output = document.getElementById(outputId);
+    if (!slider || !input || !output) return;
+
+    slider.addEventListener('input', () => {
+      input.value = slider.value;
+      output.textContent = `${parseFloat(slider.value).toFixed(1)}%`;
+      recalcular();
+    });
+    input.addEventListener('input', () => {
+      slider.value = input.value;
+      output.textContent = `${parseFloat(input.value || '0').toFixed(1)}%`;
+      recalcular();
+    });
+  }
+
+  function recalcular() {
+    const params = getEstado();
+    const panel = document.getElementById('results-panel');
+    if (!panel) return;
+
+    if (params.costoProducto <= 0) {
+      panel.innerHTML = `
+        <div class="panel panel-results">
+          <div class="empty-state">
+            <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+            <p class="empty-title">Ingresa el costo de tu producto</p>
+            <p class="empty-sub">Los resultados aparecen en tiempo real</p>
+          </div>
+        </div>`;
+      return;
+    }
+
+    try {
+      const r = calcularPrecioCompleto(params);
+      renderResults(r, params);
+    } catch (e: any) {
+      panel.innerHTML = `<div class="panel panel-results"><div class="empty-state"><p class="empty-title">${e.message}</p></div></div>`;
+    }
+  }
+
+  function renderResults(r: any, p: ParametrosCalculo) {
+    const panel = document.getElementById('results-panel')!;
+
+    const dineroRecibido = r.totalCostosGastos;
+    const pctRetencion = ((1 - p.porcentajeComision / 100) * 100).toFixed(0);
+    const pctGanancia = ((r.utilidad / r.precioPublicado) * 100);
+    const necesitasVender = Math.ceil(1000000 / r.gananciaFinal);
+    const retorno = (r.gananciaFinal / p.costoProducto).toFixed(2);
+
+    const pctCosto = ((p.costoProducto / r.precioPublicado) * 100);
+    const pctComision = ((r.comisionML / r.precioPublicado) * 100);
+    const pctImpuesto = ((r.impuesto / r.precioPublicado) * 100);
+    const pctOps = (((r.envioNeto + r.costosFijosNeto) / r.precioPublicado) * 100);
+    const margenPct = formatearPorcentaje(r.margenReal);
+
+    panel.innerHTML = `
+      <div class="dashboard-card summary-hero">
+        <div class="summary-hero-price-row">
+          <span class="summary-hero-label">Precio de publicación</span>
+          <span class="summary-hero-pill">Margen ${margenPct}</span>
+        </div>
+        <div class="summary-hero-value resaltado" style="font-size: clamp(2.7rem, 6.8vw, 5.4rem); font-weight: 900;">${formatearMoneda(r.precioPublicado)}</div>
+        <div class="summary-hero-profit">
+          <span class="summary-hero-profit-label">Ganancia Neta</span>
+          <span class="summary-hero-profit-value">${formatearMoneda(r.gananciaFinal)}</span>
+        </div>
+      </div>
+
+      <div class="dashboard-card breakdown-card">
+        <h3 class="breakdown-title">Detalle de tu venta</h3>
+        <div class="breakdown-list">
+          <div class="breakdown-row">
+            <span class="breakdown-label">Costo mercancía</span>
+            <span class="breakdown-value">${formatearMoneda(p.costoProducto)}</span>
+          </div>
+          <div class="breakdown-row breakdown-row--highlight-green">
+            <span class="breakdown-label">Ganancia / Utilidad</span>
+            <span class="breakdown-value breakdown-value--green">${formatearMoneda(r.utilidad)} <small class="breakdown-extra">${p.porcentajeGanancia}%</small></span>
+          </div>
+          <div class="breakdown-row">
+            <span class="breakdown-label">Gasto envío</span>
+            <span class="breakdown-value">${formatearMoneda(p.envio)}</span>
+          </div>
+          <div class="breakdown-row">
+            <span class="breakdown-label">Costos fijos</span>
+            <span class="breakdown-value">${formatearMoneda(p.costosFijos)}</span>
+          </div>
+          <div class="breakdown-row">
+            <span class="breakdown-label">Impuesto (IVA)</span>
+            <span class="breakdown-value">${formatearMoneda(r.impuesto)} <small class="breakdown-extra">${p.porcentajeIVA}%</small></span>
+          </div>
+          <div class="breakdown-row breakdown-row--subtotal">
+            <span class="breakdown-label">Total costos y gastos</span>
+            <span class="breakdown-value breakdown-value--bold">${formatearMoneda(r.totalCostosGastos)}</span>
+          </div>
+          <div class="breakdown-row breakdown-row--sale">
+            <span class="breakdown-label">Precio de venta (publicado)</span>
+            <span class="breakdown-value breakdown-value--bold">${formatearMoneda(r.precioPublicado)}</span>
+          </div>
+          <div class="breakdown-row breakdown-row--cost">
+            <span class="breakdown-label">Comisión Mercado Libre</span>
+            <span class="breakdown-value breakdown-value--red">${formatearMoneda(r.comisionML)}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="dashboard-card distribution-card">
+        <h3 class="distribution-title">Distribución del precio</h3>
+        <div class="distribution-bar">
+          <div class="distribution-seg distribution-seg--cost" style="width:${Math.max(pctCosto, 0.5)}%" title="Costo"></div>
+          <div class="distribution-seg distribution-seg--comision" style="width:${Math.max(pctComision, 0.5)}%" title="Comisión"></div>
+          <div class="distribution-seg distribution-seg--tax" style="width:${Math.max(pctImpuesto, 0.5)}%" title="Impuesto"></div>
+          <div class="distribution-seg distribution-seg--ops" style="width:${Math.max(pctOps, 0.5)}%" title="Envío + Fijos"></div>
+          <div class="distribution-seg distribution-seg--profit" style="width:${Math.max(pctGanancia, 0.5)}%" title="Ganancia"></div>
+        </div>
+        <div class="distribution-legend">
+          <span class="distribution-legend-item"><i class="distribution-legend-dot distribution-legend-dot--cost"></i> Costo (${pctCosto.toFixed(0)}%)</span>
+          <span class="distribution-legend-item"><i class="distribution-legend-dot distribution-legend-dot--comision"></i> Comisión (${pctComision.toFixed(0)}%)</span>
+          <span class="distribution-legend-item"><i class="distribution-legend-dot distribution-legend-dot--tax"></i> Impuesto (${pctImpuesto.toFixed(0)}%)</span>
+          <span class="distribution-legend-item"><i class="distribution-legend-dot distribution-legend-dot--ops"></i> Envío + Fijos (${pctOps.toFixed(0)}%)</span>
+          <span class="distribution-legend-item"><i class="distribution-legend-dot distribution-legend-dot--profit"></i> Ganancia (${pctGanancia.toFixed(0)}%)</span>
+        </div>
+      </div>
+
+      <div class="dashboard-card analysis-card">
+        <h3 class="analysis-title">Análisis rápido</h3>
+        <div class="analysis-grid">
+          <div class="analysis-box">
+            <span class="analysis-box-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
+            <span class="analysis-box-value">${retorno}x</span>
+            <span class="analysis-box-label">ROI (retorno por $1)</span>
+          </div>
+          <div class="analysis-box">
+            <span class="analysis-box-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 9V5"/><path d="M18 13v-2"/><path d="M18 17v-2"/><path d="M14 9V5"/><path d="M14 13v-2"/><path d="M14 17v-2"/><path d="M10 9V5"/><path d="M10 13v-2"/><path d="M10 17v-2"/><path d="M6 9V5"/><path d="M6 13v-2"/><path d="M6 17v-2"/></svg></span>
+            <span class="analysis-box-value">${necesitasVender}</span>
+            <span class="analysis-box-label">Ventas para $1M</span>
+          </div>
+          <div class="analysis-box">
+            <span class="analysis-box-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+            <span class="analysis-box-value">${formatearMoneda(r.gananciaFinal * 30)}</span>
+            <span class="analysis-box-label">Ganancia mensual (1/día)</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    syncSlider('porcentaje-ganancia', 'porcentaje-ganancia-input', 'out-ganancia');
+    syncSlider('porcentaje-comision', 'porcentaje-comision-input', 'out-comision');
+    syncSlider('porcentaje-iva', 'porcentaje-iva-input', 'out-iva');
+
+    ['costo-producto', 'envio', 'costos-fijos'].forEach(id => {
+      $(id)?.addEventListener('input', recalcular);
+    });
+
+    recalcular();
+  });
+</script>
+
+<style>
+  /* ===== LAYOUT ===== */
+  .app { min-height: 100vh; }
+
+  .header {
+    background: #ffe600;
+    padding: 1.25rem 2rem;
+  }
+  .header-inner { max-width: 1280px; margin: 0 auto; }
+  .logo { font-size: 1.25rem; font-weight: 800; color: #2d3277; letter-spacing: -0.03em; }
+  .tagline { font-size: 0.85rem; color: #333; margin-top: 0.125rem; }
+
+  .main { max-width: 1280px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 400px 1fr;
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  /* ===== PANELS ===== */
+  .panel {
+    background: #fff;
+    border-radius: 12px;
+    padding: 1.75rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+  .panel-heading {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #64748b;
+    margin-bottom: 1.25rem;
+  }
+  .divider { border: none; border-top: 1px solid #f1f5f9; margin: 1.5rem 0; }
+
+  /* ===== INPUTS ===== */
+  .field { margin-bottom: 1.25rem; }
+  .field:last-child { margin-bottom: 0; }
+  .field-label { display: block; font-size: 0.85rem; font-weight: 600; color: #334155; margin-bottom: 0.4rem; }
+  .field-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; }
+  .field-output { font-size: 0.85rem; font-weight: 700; color: #3483fa; background: #eff6ff; padding: 0.15rem 0.5rem; border-radius: 5px; }
+
+  .money-input { position: relative; }
+  .money-prefix { position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); font-size: 0.9rem; font-weight: 600; color: #94a3b8; pointer-events: none; }
+  .money-input input {
+    width: 100%;
+    padding: 0.65rem 0.75rem 0.65rem 1.75rem;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: #1e293b;
+    background: #fff;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .money-input input:focus { outline: none; border-color: #3483fa; box-shadow: 0 0 0 3px rgba(52,131,250,0.1); }
+
+  .range {
+    width: 100%;
+    height: 6px;
+    -webkit-appearance: none;
+    appearance: none;
+    border-radius: 3px;
+    background: #e2e8f0;
+    outline: none;
+    cursor: pointer;
+  }
+  .range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    border: 3px solid #3483fa;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+    margin-top: -7px;
+    cursor: pointer;
+    transition: box-shadow .15s;
+  }
+  .range::-webkit-slider-thumb:hover { box-shadow: 0 0 0 5px rgba(52,131,250,0.12); }
+  .range::-moz-range-thumb {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    border: 3px solid #3483fa;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+    cursor: pointer;
+  }
+  .range::-moz-range-track { height: 6px; border-radius: 3px; background: #e2e8f0; }
+
+  .range-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 0.4rem; font-size: 0.7rem; color: #94a3b8; }
+  .inline-input { display: flex; align-items: center; gap: 0.2rem; background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 5px; padding: 0.2rem 0.4rem; }
+  .inline-input input { width: 44px; border: none; background: transparent; text-align: center; font-size: 0.75rem; font-weight: 600; color: #334155; outline: none; padding: 0; }
+  .inline-input span { color: #94a3b8; font-weight: 500; font-size: 0.75rem; }
+
+  /* ===== RESULTS WRAPPER ===== */
+  .results-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  /* ===== EMPTY ===== */
+  .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 5rem 2rem; text-align: center; gap: 0.75rem; }
+  .empty-title { font-size: 1rem; font-weight: 600; color: #94a3b8; }
+  .empty-sub { font-size: 0.85rem; color: #cbd5e1; }
+
+  /* ===== DASHBOARD CARD (base) ===== */
+  .dashboard-card {
+    background: #fff;
+    border-radius: 1rem;
+    padding: 1.5rem;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  /* ===== 1. MAIN SUMMARY HERO ===== */
+  .summary-hero {
+    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+    color: #fff;
+    padding: 1.75rem 1.5rem;
+  }
+  .summary-hero-price-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+  }
+  .summary-hero-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: rgba(255, 255, 255, 0.6);
+  }
+  .summary-hero-pill {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #1e293b;
+    background: #ffe600;
+    padding: 0.25rem 0.6rem;
+    border-radius: 9999px;
+  }
+  .summary-hero-value {
+    font-size: clamp(5.5rem, 24vw, 28rem);
+    font-weight: 900;
+    letter-spacing: -0.04em;
+    line-height: 1;
+    color: #fff;
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 1rem;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+  }
+  .summary-hero-value.resaltado {
+    font-size: clamp(6rem, 26vw, 30rem);
+    font-weight: 900;
+  }
+  .summary-hero-profit {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1rem;
+    background: rgba(22, 163, 74, 0.2);
+    border: 1px solid rgba(22, 163, 74, 0.4);
+    border-radius: 0.75rem;
+  }
+  .summary-hero-profit-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #86efac;
+  }
+  .summary-hero-profit-value {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: #22c55e;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ===== 2. BREAKDOWN LIST ===== */
+  .breakdown-card {
+    padding: 1.5rem;
+  }
+  .breakdown-title {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #64748b;
+    margin: 0 0 1rem 0;
+  }
+  .breakdown-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .breakdown-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.65rem 0;
+    border-bottom: 1px solid #f1f5f9;
+    gap: 1rem;
+  }
+  .breakdown-row:last-child { border-bottom: none; }
+  .breakdown-label {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: #64748b;
+  }
+  .breakdown-value {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    font-family: 'ui-monospace', 'SF Mono', 'Consolas', monospace;
+  }
+  .breakdown-extra {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #94a3b8;
+    margin-left: 0.25rem;
+  }
+  .breakdown-value--green { color: #16a34a; }
+  .breakdown-value--red { color: #dc2626; }
+  .breakdown-value--bold { font-weight: 700; }
+  .breakdown-row--highlight-green { background: #f0fdf4; margin: 0 -1.5rem; padding-left: 1.5rem; padding-right: 1.5rem; }
+  .breakdown-row--subtotal {
+    border-top: 2px solid #e2e8f0;
+    border-bottom: 2px solid #e2e8f0;
+    background: #f8fafc;
+    margin: 0 -1.5rem;
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+    font-weight: 600;
+  }
+  .breakdown-row--subtotal .breakdown-label { color: #334155; }
+  .breakdown-row--sale {
+    background: #fef9c3;
+    margin: 0 -1.5rem;
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+    border-bottom: 2px solid #fde047;
+  }
+  .breakdown-row--sale .breakdown-label { color: #1e293b; font-weight: 700; }
+  .breakdown-row--sale .breakdown-value {
+    color: #1e293b;
+    font-weight: 800;
+    font-size: 1.25rem;
+  }
+  .breakdown-row--cost .breakdown-label { color: #64748b; }
+
+  /* ===== 3. DISTRIBUTION BAR ===== */
+  .distribution-card { padding: 1.5rem; }
+  .distribution-title {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #64748b;
+    margin: 0 0 1rem 0;
+  }
+  .distribution-bar {
+    display: flex;
+    border-radius: 0.5rem;
+    overflow: hidden;
+    height: 1.25rem;
+    margin-bottom: 1rem;
+    background: #f1f5f9;
+  }
+  .distribution-seg { min-width: 2px; transition: width 0.2s ease; }
+  .distribution-seg--cost { background: #64748b; }
+  .distribution-seg--comision { background: #ef4444; }
+  .distribution-seg--tax { background: #8b5cf6; }
+  .distribution-seg--ops { background: #f59e0b; }
+  .distribution-seg--profit { background: #16a34a; }
+  .distribution-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+  }
+  .distribution-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #475569;
+  }
+  .distribution-legend-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+  }
+  .distribution-legend-dot--cost { background: #64748b; }
+  .distribution-legend-dot--comision { background: #ef4444; }
+  .distribution-legend-dot--tax { background: #8b5cf6; }
+  .distribution-legend-dot--ops { background: #f59e0b; }
+  .distribution-legend-dot--profit { background: #16a34a; }
+
+  /* ===== 4. QUICK ANALYSIS GRID ===== */
+  .analysis-card { padding: 1.5rem; }
+  .analysis-title {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #64748b;
+    margin: 0 0 1rem 0;
+  }
+  .analysis-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+  }
+  .analysis-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 1rem 0.75rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.75rem;
+    text-align: center;
+  }
+  .analysis-box-icon {
+    color: #64748b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .analysis-box-value {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .analysis-box-label {
+    font-size: 0.7rem;
+    font-weight: 500;
+    color: #64748b;
+    line-height: 1.3;
+  }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 1024px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 640px) {
+    .main { padding: 1rem 0.75rem 3rem; }
+    .panel { padding: 1.25rem; border-radius: 10px; }
+    .summary-hero-value { font-size: clamp(4.5rem, 24vw, 11rem); font-weight: 900; }
+    .summary-hero-value.resaltado { font-size: clamp(5rem, 26vw, 12rem); font-weight: 900; }
+    .summary-hero-profit-value { font-size: 1.1rem; }
+    .analysis-grid { grid-template-columns: 1fr; }
+    .grid { gap: 1rem; }
+    .dashboard-card { padding: 1.25rem; border-radius: 0.75rem; }
+    .breakdown-row--highlight-green,
+    .breakdown-row--subtotal,
+    .breakdown-row--sale { margin: 0 -1.25rem; padding-left: 1.25rem; padding-right: 1.25rem; }
+  }
+</style>

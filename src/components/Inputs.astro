@@ -1,0 +1,348 @@
+---
+/**
+ * Componente de Inputs
+ * 
+ * Este componente renderiza todos los campos de entrada para la calculadora,
+ * incluyendo inputs numéricos y sliders para porcentajes.
+ * 
+ * Utiliza eventos nativos de JavaScript para actualizar los valores
+ * y disparar el cálculo en tiempo real.
+ */
+
+interface Props {
+  costoProducto: number;
+  porcentajeGanancia: number;
+  porcentajeComision: number;
+  porcentajeIVA: number;
+  envio: number;
+  costosFijos: number;
+  onInputChange: (field: string, value: number) => void;
+}
+
+const {
+  costoProducto,
+  porcentajeGanancia,
+  porcentajeComision,
+  porcentajeIVA,
+  envio,
+  costosFijos,
+  onInputChange,
+} = Astro.props;
+---
+
+<div class="inputs-panel">
+  <h2 class="panel-title">Parámetros de Cálculo</h2>
+  
+  <div class="input-group">
+    <label for="costo-producto">
+      <span class="label-text">Costo del Producto (COP)</span>
+      <span class="label-required">*</span>
+    </label>
+    <input
+      type="number"
+      id="costo-producto"
+      class="input-field"
+      value={costoProducto}
+      min="0"
+      step="100"
+      placeholder="0"
+      onInput={(e) => {
+        const value = parseFloat((e.target as HTMLInputElement).value) || 0;
+        onInputChange('costoProducto', value);
+      }}
+    />
+  </div>
+
+  <div class="input-group">
+    <label for="porcentaje-ganancia">
+      <span class="label-text">% de Ganancia Deseada</span>
+      <span class="label-value">{porcentajeGanancia.toFixed(1)}%</span>
+    </label>
+    <div class="slider-container">
+      <input
+        type="range"
+        id="porcentaje-ganancia"
+        class="slider"
+        min="0"
+        max="100"
+        step="0.5"
+        value={porcentajeGanancia}
+        onInput={(e) => {
+          const value = parseFloat((e.target as HTMLInputElement).value);
+          onInputChange('porcentajeGanancia', value);
+        }}
+      />
+      <div class="slider-labels">
+        <span>0%</span>
+        <span>100%</span>
+      </div>
+    </div>
+    <input
+      type="number"
+      class="input-field input-small"
+      value={porcentajeGanancia}
+      min="0"
+      max="100"
+      step="0.5"
+      onInput={(e) => {
+        const value = parseFloat((e.target as HTMLInputElement).value) || 0;
+        onInputChange('porcentajeGanancia', value);
+      }}
+    />
+  </div>
+
+  <div class="input-group">
+    <label for="porcentaje-comision">
+      <span class="label-text">Comisión MercadoLibre</span>
+      <span class="label-value">{porcentajeComision.toFixed(1)}%</span>
+    </label>
+    <div class="slider-container">
+      <input
+        type="range"
+        id="porcentaje-comision"
+        class="slider"
+        min="0"
+        max="30"
+        step="0.1"
+        value={porcentajeComision}
+        onInput={(e) => {
+          const value = parseFloat((e.target as HTMLInputElement).value);
+          onInputChange('porcentajeComision', value);
+        }}
+      />
+      <div class="slider-labels">
+        <span>0%</span>
+        <span>30%</span>
+      </div>
+    </div>
+    <input
+      type="number"
+      class="input-field input-small"
+      value={porcentajeComision}
+      min="0"
+      max="30"
+      step="0.1"
+      onInput={(e) => {
+        const value = parseFloat((e.target as HTMLInputElement).value) || 0;
+        onInputChange('porcentajeComision', value);
+      }}
+    />
+  </div>
+
+  <div class="input-group">
+    <label for="porcentaje-iva">
+      <span class="label-text">IVA</span>
+      <span class="label-value">{porcentajeIVA.toFixed(1)}%</span>
+    </label>
+    <div class="slider-container">
+      <input
+        type="range"
+        id="porcentaje-iva"
+        class="slider"
+        min="0"
+        max="30"
+        step="0.1"
+        value={porcentajeIVA}
+        onInput={(e) => {
+          const value = parseFloat((e.target as HTMLInputElement).value);
+          onInputChange('porcentajeIVA', value);
+        }}
+      />
+      <div class="slider-labels">
+        <span>0%</span>
+        <span>30%</span>
+      </div>
+    </div>
+    <input
+      type="number"
+      class="input-field input-small"
+      value={porcentajeIVA}
+      min="0"
+      max="30"
+      step="0.1"
+      onInput={(e) => {
+        const value = parseFloat((e.target as HTMLInputElement).value) || 0;
+        onInputChange('porcentajeIVA', value);
+      }}
+    />
+  </div>
+
+  <div class="input-group">
+    <label for="envio">
+      <span class="label-text">Envío Fijo (COP)</span>
+    </label>
+    <input
+      type="number"
+      id="envio"
+      class="input-field"
+      value={envio}
+      min="0"
+      step="100"
+      placeholder="0"
+      onInput={(e) => {
+        const value = parseFloat((e.target as HTMLInputElement).value) || 0;
+        onInputChange('envio', value);
+      }}
+    />
+  </div>
+
+  <div class="input-group">
+    <label for="costos-fijos">
+      <span class="label-text">Costos Fijos Adicionales (COP)</span>
+    </label>
+    <input
+      type="number"
+      id="costos-fijos"
+      class="input-field"
+      value={costosFijos}
+      min="0"
+      step="100"
+      placeholder="0"
+      onInput={(e) => {
+        const value = parseFloat((e.target as HTMLInputElement).value) || 0;
+        onInputChange('costosFijos', value);
+      }}
+    />
+  </div>
+</div>
+
+<style>
+  .inputs-panel {
+    background: white;
+    border-radius: 12px;
+    padding: 2rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    height: fit-content;
+  }
+
+  .panel-title {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: #1a1a1a;
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 2px solid #f0f0f0;
+  }
+
+  .input-group {
+    margin-bottom: 2rem;
+  }
+
+  .input-group:last-child {
+    margin-bottom: 0;
+  }
+
+  label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.75rem;
+    font-weight: 500;
+    color: #333;
+    font-size: 0.95rem;
+  }
+
+  .label-text {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .label-required {
+    color: #e74c3c;
+    font-weight: 600;
+  }
+
+  .label-value {
+    color: #666;
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+
+  .input-field {
+    width: 100%;
+    padding: 0.875rem 1rem;
+    border: 2px solid #e0e0e0;
+    border-radius: 8px;
+    font-size: 1rem;
+    transition: all 0.2s ease;
+    box-sizing: border-box;
+  }
+
+  .input-field:focus {
+    outline: none;
+    border-color: #3483fa;
+    box-shadow: 0 0 0 3px rgba(52, 131, 250, 0.1);
+  }
+
+  .input-small {
+    margin-top: 0.5rem;
+    max-width: 120px;
+  }
+
+  .slider-container {
+    margin-bottom: 0.5rem;
+  }
+
+  .slider {
+    width: 100%;
+    height: 8px;
+    border-radius: 4px;
+    background: #e0e0e0;
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  .slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #3483fa;
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    transition: all 0.2s ease;
+  }
+
+  .slider::-webkit-slider-thumb:hover {
+    background: #2968c8;
+    transform: scale(1.1);
+  }
+
+  .slider::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #3483fa;
+    cursor: pointer;
+    border: none;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    transition: all 0.2s ease;
+  }
+
+  .slider::-moz-range-thumb:hover {
+    background: #2968c8;
+    transform: scale(1.1);
+  }
+
+  .slider-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: #999;
+    margin-top: 0.25rem;
+  }
+
+  @media (max-width: 768px) {
+    .inputs-panel {
+      padding: 1.5rem;
+    }
+
+    .panel-title {
+      font-size: 1.25rem;
+    }
+  }
+</style>
+
