@@ -17,7 +17,7 @@ Herramienta profesional para calcular el precio exacto de publicación en Mercad
 La aplicación utiliza la siguiente fórmula para calcular el precio de publicación:
 
 ```
-precio_publicado = (costo_producto + utilidad + envio + costos_fijos) / (1 - comision - iva)
+precio_publicado = ((costo_producto + envio + costos_fijos + utilidad) / (1 - comision)) * (1 + iva)
 ```
 
 Donde:
@@ -72,7 +72,7 @@ src/
 
 ## Valores por Defecto
 
-- **% de Ganancia Deseada**: 20%
+- **% de Ganancia Deseada**: 20% (rango configurable de 0% a 300%)
 - **Comisión MercadoLibre**: 18.5%
 - **IVA**: 19%
 - **Envío Fijo**: 9,500 COP
@@ -81,4 +81,3 @@ src/
 ## Licencia
 
 Este proyecto es una herramienta de código abierto para vendedores de MercadoLibre Colombia.
-
