@@ -3,13 +3,13 @@
  *
  * Modelo económico (basado en el Excel de referencia):
  *
- * 1. envioNeto = envio / (1 + IVA%)
- * 2. costosFijosNeto = costosFijos / (1 + IVA%)
- * 3. baseGravable = costoProducto + utilidad + envioNeto + costosFijosNeto
- * 4. impuesto = baseGravable * IVA%
- * 5. totalCostosGastos = baseGravable + impuesto
- * 6. precioVenta = totalCostosGastos / (1 - comision%)
- * 7. comisionML = precioVenta * comision%
+ * 1. utilidad = costoProducto * ganancia%
+ * 2. subtotal = costoProducto + envio + costosFijos + utilidad
+ * 3. precioAntesIVA = subtotal / (1 - comision%)
+ * 4. precioVenta = precioAntesIVA * (1 + IVA%)
+ *
+ * Fórmula base solicitada:
+ * precioVenta = (B + C + D) / (1 - F) * (1 + E)
  */
 
 export interface ParametrosCalculo {
@@ -46,21 +46,18 @@ export function calcularPrecioPublicado(
   const { costoProducto, porcentajeGanancia, porcentajeComision, porcentajeIVA, envio, costosFijos } = parametros;
 
   const utilidad = calcularUtilidad(costoProducto, porcentajeGanancia);
-
-  const factorIVA = 1 + (porcentajeIVA / 100);
-  const envioNeto = envio / factorIVA;
-  const costosFijosNeto = costosFijos / factorIVA;
-
-  const baseGravable = costoProducto + utilidad + envioNeto + costosFijosNeto;
-  const impuesto = baseGravable * (porcentajeIVA / 100);
-  const totalCostosGastos = baseGravable + impuesto;
+  const subtotal = costoProducto + envio + costosFijos + utilidad;
 
   const factorComision = 1 - (porcentajeComision / 100);
-  if (factorComision <= 0) {
-    throw new Error('La comisión no puede ser mayor o igual al 100%');
+  if (factorComision === 0) {
+    return 0;
+  }
+  if (factorComision < 0) {
+    throw new Error('La comisión no puede ser mayor al 100%');
   }
 
-  return totalCostosGastos / factorComision;
+  const factorIVA = 1 + (porcentajeIVA / 100);
+  return (subtotal / factorComision) * factorIVA;
 }
 
 export function calcularPrecioCompleto(
@@ -70,34 +67,39 @@ export function calcularPrecioCompleto(
 
   const utilidad = calcularUtilidad(costoProducto, porcentajeGanancia);
 
-  // Valores netos (sin IVA): E5 = D5/(1+E7), E6 = D6/(1+E7)
-  const factorIVA = 1 + (porcentajeIVA / 100);
-  const envioNeto = envio / factorIVA;
-  const costosFijosNeto = costosFijos / factorIVA;
-
-  // =SUMA(D3+D4+E5+E6)*E7
-  const baseGravable = costoProducto + utilidad + envioNeto + costosFijosNeto;
-  const impuesto = baseGravable * (porcentajeIVA / 100);
-
-  // =SUMA(D3+D4+E5+E6+D7)
-  const totalCostosGastos = baseGravable + impuesto;
-
-  // =D8/E8 donde E8 = (1 - comision%)
+  const subtotal = costoProducto + envio + costosFijos + utilidad;
   const factorComision = 1 - (porcentajeComision / 100);
-  if (factorComision <= 0) {
-    throw new Error('La comisión no puede ser mayor o igual al 100%');
+  if (factorComision === 0) {
+    return {
+      precioPublicado: 0,
+      utilidad,
+      envioNeto: envio,
+      costosFijosNeto: costosFijos,
+      impuesto: 0,
+      totalCostosGastos: 0,
+      comisionML: 0,
+      gananciaFinal: 0,
+      margenReal: 0,
+    };
   }
-  const precioPublicado = totalCostosGastos / factorComision;
+  if (factorComision < 0) {
+    throw new Error('La comisión no puede ser mayor al 100%');
+  }
 
-  const comisionML = precioPublicado * (porcentajeComision / 100);
+  const precioAntesIVA = subtotal / factorComision;
+  const factorIVA = 1 + (porcentajeIVA / 100);
+  const impuesto = precioAntesIVA * (porcentajeIVA / 100);
+  const precioPublicado = precioAntesIVA * factorIVA;
+  const totalCostosGastos = subtotal + impuesto;
+  const comisionML = precioAntesIVA * (porcentajeComision / 100);
   const gananciaFinal = utilidad;
-  const margenReal = (utilidad / precioPublicado) * 100;
+  const margenReal = precioPublicado > 0 ? (utilidad / precioPublicado) * 100 : 0;
 
   return {
     precioPublicado,
     utilidad,
-    envioNeto,
-    costosFijosNeto,
+    envioNeto: envio,
+    costosFijosNeto: costosFijos,
     impuesto,
     totalCostosGastos,
     comisionML,
