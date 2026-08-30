@@ -5,8 +5,8 @@
  *
  * 1. utilidad = costoProducto * ganancia%
  * 2. subtotal = costoProducto + envio + costosFijos + utilidad
- * 3. precioAntesIVA = subtotal / (1 - comision%)
- * 4. precioVenta = precioAntesIVA * (1 + IVA%)
+ * 3. La comisión se calcula sobre el precio de venta publicado.
+ * 4. El IVA se calcula sobre la base sin IVA incluida en ese precio.
  *
  * Fórmula base solicitada:
  * precioVenta = (B + C + D) / (1 - F) * (1 + E)
@@ -53,7 +53,8 @@ export function calcularPrecioPublicado(
   const utilidad = calcularUtilidad(costoProducto, porcentajeGanancia);
   const subtotal = costoProducto + envio + costosFijos + utilidad;
 
-  const factorComision = 1 - (porcentajeComision / 100);
+  const tasaComision = porcentajeComision / 100;
+  const factorComision = 1 - tasaComision;
   if (factorComision === 0) {
     return 0;
   }
@@ -62,15 +63,16 @@ export function calcularPrecioPublicado(
   }
 
   const factorIVA = 1 + (porcentajeIVA / 100);
+  const tasaIVAIncluida = (porcentajeIVA / 100) / factorIVA;
   if (modo === 'originales') {
-    const ivaCompra = costoProducto * (porcentajeIVA / 100) / factorIVA;
-    const factorNeto = 1 - (porcentajeComision / 100) / factorIVA - (porcentajeIVA / 100) / factorIVA;
+    const ivaCompra = costoProducto * tasaIVAIncluida;
+    const factorNeto = 1 - tasaComision - tasaIVAIncluida;
     if (factorNeto <= 0) {
       throw new Error('La combinación de comisión e IVA no permite calcular un precio válido');
     }
     return (subtotal - ivaCompra) / factorNeto;
   }
-  return (subtotal / factorComision) * factorIVA;
+  return subtotal / (1 - tasaComision - tasaIVAIncluida);
 }
 
 export function calcularPrecioCompleto(
@@ -108,7 +110,7 @@ export function calcularPrecioCompleto(
   const ivaCompra = modo === 'originales' ? costoProducto - (costoProducto / factorIVA) : 0;
   const impuesto = ivaVenta - ivaCompra;
   const totalCostosGastos = subtotal + impuesto;
-  const comisionML = precioAntesIVA * (porcentajeComision / 100);
+  const comisionML = precioPublicado * (porcentajeComision / 100);
   const gananciaFinal = precioPublicado - costoProducto - envio - costosFijos - impuesto - comisionML;
   const margenReal = precioPublicado > 0 ? (gananciaFinal / precioPublicado) * 100 : 0;
 
