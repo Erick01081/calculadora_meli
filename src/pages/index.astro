@@ -6,7 +6,13 @@ import Layout from '../layouts/Layout.astro';
   <div class="app">
     <header class="header">
       <div class="header-inner">
-        <div class="logo">ML Pricing</div>
+        <div class="header-topline">
+          <div class="logo">ML Pricing</div>
+          <nav class="calculator-tabs" aria-label="Tipo de calculadora">
+            <button type="button" class="calculator-tab is-active" data-modo="toner" aria-pressed="true">Toner</button>
+            <button type="button" class="calculator-tab" data-modo="originales" aria-pressed="false">P. Originales</button>
+          </nav>
+        </div>
         <p class="tagline">Calcula tu precio ideal en MercadoLibre Colombia</p>
       </div>
     </header>
@@ -111,10 +117,11 @@ import Layout from '../layouts/Layout.astro';
 
 <script>
   import { calcularPrecioCompleto, formatearMoneda, formatearPorcentaje } from '../lib/pricing';
-  import type { ParametrosCalculo } from '../lib/pricing';
+  import type { ModoCalculo, ParametrosCalculo } from '../lib/pricing';
 
   const $ = (id: string) => document.getElementById(id) as HTMLInputElement;
   const val = (id: string) => parseFloat($(id)?.value || '0') || 0;
+  let modo: ModoCalculo = 'toner';
 
   function getEstado(): ParametrosCalculo {
     return {
@@ -124,6 +131,7 @@ import Layout from '../layouts/Layout.astro';
       porcentajeIVA: val('porcentaje-iva'),
       envio: val('envio'),
       costosFijos: val('costos-fijos'),
+      modo,
     };
   }
 
@@ -173,9 +181,7 @@ import Layout from '../layouts/Layout.astro';
   function renderResults(r: any, p: ParametrosCalculo) {
     const panel = document.getElementById('results-panel')!;
 
-    const dineroRecibido = r.totalCostosGastos;
-    const pctRetencion = ((1 - p.porcentajeComision / 100) * 100).toFixed(0);
-    const pctGanancia = ((r.utilidad / r.precioPublicado) * 100);
+    const pctGanancia = ((r.gananciaFinal / r.precioPublicado) * 100);
     const necesitasVender = Math.ceil(1000000 / r.gananciaFinal);
     const retorno = (r.gananciaFinal / p.costoProducto).toFixed(2);
 
@@ -207,7 +213,7 @@ import Layout from '../layouts/Layout.astro';
           </div>
           <div class="breakdown-row breakdown-row--highlight-green">
             <span class="breakdown-label">Ganancia / Utilidad</span>
-            <span class="breakdown-value breakdown-value--green">${formatearMoneda(r.utilidad)} <small class="breakdown-extra">${p.porcentajeGanancia}%</small></span>
+            <span class="breakdown-value breakdown-value--green">${formatearMoneda(r.gananciaFinal)} <small class="breakdown-extra">${p.porcentajeGanancia}%</small></span>
           </div>
           <div class="breakdown-row">
             <span class="breakdown-label">Gasto envío</span>
@@ -218,8 +224,8 @@ import Layout from '../layouts/Layout.astro';
             <span class="breakdown-value">${formatearMoneda(p.costosFijos)}</span>
           </div>
           <div class="breakdown-row">
-            <span class="breakdown-label">Impuesto (IVA)</span>
-            <span class="breakdown-value">${formatearMoneda(r.impuesto)} <small class="breakdown-extra">${p.porcentajeIVA}%</small></span>
+            <span class="breakdown-label">${p.modo === 'originales' ? 'IVA neto (venta - compra)' : 'Impuesto (IVA)'}</span>
+            <span class="breakdown-value">${formatearMoneda(r.impuesto)} <small class="breakdown-extra">${p.modo === 'originales' ? `${formatearMoneda(r.ivaVenta)} - ${formatearMoneda(r.ivaCompra)}` : `${p.porcentajeIVA}%`}</small></span>
           </div>
           <div class="breakdown-row breakdown-row--subtotal">
             <span class="breakdown-label">Total costos y gastos</span>
@@ -286,6 +292,18 @@ import Layout from '../layouts/Layout.astro';
       $(id)?.addEventListener('input', recalcular);
     });
 
+    document.querySelectorAll<HTMLButtonElement>('.calculator-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        modo = tab.dataset.modo as ModoCalculo;
+        document.querySelectorAll<HTMLButtonElement>('.calculator-tab').forEach(button => {
+          const active = button === tab;
+          button.classList.toggle('is-active', active);
+          button.setAttribute('aria-pressed', String(active));
+        });
+        recalcular();
+      });
+    });
+
     recalcular();
   });
 </script>
@@ -299,8 +317,12 @@ import Layout from '../layouts/Layout.astro';
     padding: 1.25rem 2rem;
   }
   .header-inner { max-width: 1280px; margin: 0 auto; }
+  .header-topline { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
   .logo { font-size: 1.25rem; font-weight: 800; color: #2d3277; letter-spacing: -0.03em; }
   .tagline { font-size: 0.85rem; color: #333; margin-top: 0.125rem; }
+  .calculator-tabs { display: flex; padding: 0.2rem; border-radius: 999px; background: rgba(255,255,255,0.45); }
+  .calculator-tab { border: 0; border-radius: 999px; background: transparent; color: #4b4d69; padding: 0.45rem 0.8rem; font: inherit; font-size: 0.8rem; font-weight: 700; cursor: pointer; }
+  .calculator-tab.is-active { background: #2d3277; color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,0.15); }
 
   .main { max-width: 1280px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
 
@@ -646,6 +668,7 @@ import Layout from '../layouts/Layout.astro';
   }
 
   @media (max-width: 640px) {
+    .header-topline { align-items: flex-start; flex-direction: column; }
     .main { padding: 1rem 0.75rem 3rem; }
     .panel { padding: 1.25rem; border-radius: 10px; }
     .summary-hero-value { font-size: clamp(4.5rem, 24vw, 11rem); font-weight: 900; }

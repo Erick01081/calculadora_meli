@@ -19,7 +19,10 @@ export interface ParametrosCalculo {
   porcentajeIVA: number;
   envio: number;
   costosFijos: number;
+  modo?: ModoCalculo;
 }
+
+export type ModoCalculo = 'toner' | 'originales';
 
 export interface ResultadoCalculo {
   precioPublicado: number;
@@ -31,6 +34,8 @@ export interface ResultadoCalculo {
   comisionML: number;
   gananciaFinal: number;
   margenReal: number;
+  ivaVenta: number;
+  ivaCompra: number;
 }
 
 export function calcularUtilidad(
@@ -43,7 +48,7 @@ export function calcularUtilidad(
 export function calcularPrecioPublicado(
   parametros: ParametrosCalculo
 ): number {
-  const { costoProducto, porcentajeGanancia, porcentajeComision, porcentajeIVA, envio, costosFijos } = parametros;
+  const { costoProducto, porcentajeGanancia, porcentajeComision, porcentajeIVA, envio, costosFijos, modo = 'toner' } = parametros;
 
   const utilidad = calcularUtilidad(costoProducto, porcentajeGanancia);
   const subtotal = costoProducto + envio + costosFijos + utilidad;
@@ -57,13 +62,21 @@ export function calcularPrecioPublicado(
   }
 
   const factorIVA = 1 + (porcentajeIVA / 100);
+  if (modo === 'originales') {
+    const ivaCompra = costoProducto * (porcentajeIVA / 100) / factorIVA;
+    const factorNeto = 1 - (porcentajeComision / 100) / factorIVA - (porcentajeIVA / 100) / factorIVA;
+    if (factorNeto <= 0) {
+      throw new Error('La combinación de comisión e IVA no permite calcular un precio válido');
+    }
+    return (subtotal - ivaCompra) / factorNeto;
+  }
   return (subtotal / factorComision) * factorIVA;
 }
 
 export function calcularPrecioCompleto(
   parametros: ParametrosCalculo
 ): ResultadoCalculo {
-  const { costoProducto, porcentajeGanancia, porcentajeComision, porcentajeIVA, envio, costosFijos } = parametros;
+  const { costoProducto, porcentajeGanancia, porcentajeComision, porcentajeIVA, envio, costosFijos, modo = 'toner' } = parametros;
 
   const utilidad = calcularUtilidad(costoProducto, porcentajeGanancia);
 
@@ -80,20 +93,24 @@ export function calcularPrecioCompleto(
       comisionML: 0,
       gananciaFinal: 0,
       margenReal: 0,
+      ivaVenta: 0,
+      ivaCompra: 0,
     };
   }
   if (factorComision < 0) {
     throw new Error('La comisión no puede ser mayor al 100%');
   }
 
-  const precioAntesIVA = subtotal / factorComision;
   const factorIVA = 1 + (porcentajeIVA / 100);
-  const impuesto = precioAntesIVA * (porcentajeIVA / 100);
-  const precioPublicado = precioAntesIVA * factorIVA;
+  const precioPublicado = calcularPrecioPublicado(parametros);
+  const precioAntesIVA = precioPublicado / factorIVA;
+  const ivaVenta = precioPublicado - precioAntesIVA;
+  const ivaCompra = modo === 'originales' ? costoProducto - (costoProducto / factorIVA) : 0;
+  const impuesto = ivaVenta - ivaCompra;
   const totalCostosGastos = subtotal + impuesto;
   const comisionML = precioAntesIVA * (porcentajeComision / 100);
-  const gananciaFinal = utilidad;
-  const margenReal = precioPublicado > 0 ? (utilidad / precioPublicado) * 100 : 0;
+  const gananciaFinal = precioPublicado - costoProducto - envio - costosFijos - impuesto - comisionML;
+  const margenReal = precioPublicado > 0 ? (gananciaFinal / precioPublicado) * 100 : 0;
 
   return {
     precioPublicado,
@@ -105,6 +122,8 @@ export function calcularPrecioCompleto(
     comisionML,
     gananciaFinal,
     margenReal,
+    ivaVenta,
+    ivaCompra,
   };
 }
 
